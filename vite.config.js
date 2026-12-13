@@ -2,7 +2,7 @@ import { loadEnv } from 'vite'
 import { llmStep, step } from './src/worldmodel.js'
 export default ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const api = server => server.middlewares.use('/api/act', (req, res) => {
+  const api = server => { server.middlewares.use('/api/act', (req, res) => {
     let body = ''
     req.on('data', d => { body += d; if (body.length > 5000) req.destroy() })
     req.on('end', async () => {
@@ -15,5 +15,6 @@ export default ({ mode }) => {
       } catch { res.statusCode = 400; res.end('bad request') }
     })
   })
+  }
   return { esbuild: { jsx: 'automatic' }, plugins: [{ name: 'api', configureServer: api, configurePreviewServer: api }] }
 }
