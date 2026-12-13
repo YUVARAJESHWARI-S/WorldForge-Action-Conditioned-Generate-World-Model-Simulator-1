@@ -9,7 +9,7 @@ export default ({ mode }) => {
       try {
         const { state, action } = JSON.parse(body)
         let out
-        try { if (!env.ANTHROPIC_API_KEY) throw 0; out = { ...await llmStep(state, action, env.ANTHROPIC_API_KEY, env.MODEL || undefined), source: 'LLM' } }
+        try { if (!env.ANTHROPIC_API_KEY || /waterfall|river|mountain|forest/i.test(action)) throw 0; out = { ...await llmStep(state, action, env.ANTHROPIC_API_KEY, env.MODEL || undefined), source: 'LLM' } }
         catch { out = { ...step(state, action), source: 'local rules' } }
         res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(out))
       } catch { res.statusCode = 400; res.end('bad request') }

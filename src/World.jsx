@@ -1,37 +1,86 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF, useAnimations, Sky, Stars, OrbitControls } from '@react-three/drei'
+import { useGLTF, useAnimations, Stars, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { SPECIES } from './commands.js'
 
 const rand = i => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x) }
-export const ground = (x, z) => Math.sin(x * 0.07) * Math.cos(z * 0.06) * 2 + Math.max(0, Math.hypot(x, z) - 55) * 0.45
+const riv = z => Math.sin(z * 0.06) * 8
+export const ground = (x, z) => Math.sin(x * 0.09) * Math.cos(z * 0.07) * 1.5 + Math.max(0, Math.hypot(x, z) - 55) * 0.4 - Math.max(0, 1 - Math.abs(x - riv(z)) / 7) * 2.5 + 0.5
 
-function Terrain({ snow }) {
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(220, 220, 150, 150).rotateX(-Math.PI / 2)
-    const p = g.attributes.position
-    for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)))
-    g.computeVertexNormals(); return g
-  }, [])
-  return <mesh geometry={geo} receiveShadow><meshStandardMaterial color={snow ? '#dfe8ec' : '#3f5a27'} roughness={1} /></mesh>
+function paint(draw, w = 256, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t
 }
+const leafTex = () => paint(g => { for (let i = 0; i < 260; i++) { const a = rand(i) * 6.28, r = Math.sqrt(rand(i + 1)) * 110; g.fillStyle = `hsl(${75 + rand(i + 2) * 55},55%,${18 + rand(i + 3) * 28}%)`; g.beginPath(); g.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 16, 7, rand(i + 4) * 3, 0, 7); g.fill() } })
+const frondTex = () => paint(g => { for (let y = 8; y < 250; y += 7) for (const d of [-1, 1]) { g.strokeStyle = `hsl(${85 + rand(y) * 30},55%,${24 + rand(y + d) * 22}%)`; g.lineWidth = 6; g.beginPath(); g.moveTo(128, y + 20); g.lineTo(128 + d * 115 * Math.sin(y / 256 * 3), y - 10); g.stroke() } g.fillStyle = '#6b7a2e'; g.fillRect(125, 0, 6, 256) })
+const noiseTex = (base, light, n, len) => paint(g => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); g.fillStyle = light; for (let i = 0; i < n; i++) g.fillRect(rand(i) * 256, rand(i + 7) * 256, 2 + rand(i + 2) * 3, 2 + rand(i + 3) * len) })
 
-function Scatter({ count, geo, color, y, size, seed, sway = 0 }) {
+function Many({ items, geo, map, color = '#fff', sway = 0 }) {
   const ref = useRef()
   useLayoutEffect(() => {
-    const o = new THREE.Object3D()
-    for (let i = 0; i < count; i++) {
-      const a = rand(i + seed) * 6.283, r = 14 + Math.sqrt(rand(i + seed + 999)) * 80
-      const x = Math.cos(a) * r, z = Math.sin(a) * r, s = size * (0.6 + rand(i + 5) * 0.8)
-      o.position.set(x, ground(x, z) + y * s, z); o.scale.setScalar(s); o.rotation.y = a; o.updateMatrix()
-      ref.current.setMatrixAt(i, o.matrix)
-    }
+    const o = new THREE.Object3D(); o.rotation.order = 'YXZ'
+    items.forEach(([x, y, z, sx, sy, ry, rx = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sx); o.rotation.set(rx, ry, 0); o.updateMatrix(); ref.current.setMatrixAt(i, o.matrix) })
     ref.current.instanceMatrix.needsUpdate = true
+  }, [items])
+  useFrame(({ clock }) => { ref.current.position.x = Math.sin(clock.elapsedTime * 1.5) * sway })
+  return <instancedMesh ref={ref} args={[geo, null, items.length]} castShadow receiveShadow frustumCulled={false}><meshStandardMaterial map={map} color={color} roughness={0.85} alphaTest={0.4} side={THREE.DoubleSide} /></instancedMesh>
+}
+
+function Forest({ sway, snow }) {
+  const d = useMemo(() => {
+    const cross = () => mergeGeometries([0, 1.05, 2.1].map(a => new THREE.PlaneGeometry(1, 1).rotateY(a).rotateX(a / 3)))
+    const frond = new THREE.PlaneGeometry(1, 1, 1, 8).translate(0, 0.5, 0)
+    const p = frond.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getY(i) ** 2 * 0.55)
+    frond.computeVertexNormals()
+    const spot = (i, min) => { for (let k = 0; ; k++) { const x = (rand(i + k * 37) - 0.5) * 130, z = (rand(i + k * 53 + 5) - 0.5) * 130; if (Math.abs(x - riv(z)) > min && !(Math.abs(x) < 14 && z > 8 && min > 5)) return [x, ground(x, z), z] } }
+    const trunks = [], leaves = [], palms = [], fronds = [], ferns = [], rocks = [], flowers = []
+    for (let i = 0; i < 230; i++) { const [x, y, z] = spot(i, 9), h = 7 + rand(i) * 9; trunks.push([x, y + h / 2, z, 0.5 + rand(i + 1), h, rand(i) * 6]); for (let k = 0; k < 16; k++) { const s = 3 + rand(i + k) * 3; leaves.push([x + (rand(i * 16 + k) - 0.5) * 8, y + h + (rand(i * 17 + k) - 0.4) * 4, z + (rand(i * 19 + k) - 0.5) * 8, s, s, rand(k) * 6]) } }
+    for (let i = 0; i < 45; i++) { const [x, y, z] = spot(i + 900, 6), h = 5 + rand(i) * 5; palms.push([x, y + h / 2, z, 0.3, h, 0]); for (let k = 0; k < 11; k++) fronds.push([x, y + h, z, 1.8, 4.5, k * 0.57, 0.7 + rand(k + i) * 0.7]) }
+    for (let i = 0; i < 1300; i++) { const [x, y, z] = spot(i + 2000, 3.5), s = 0.5 + rand(i) * 1.3; for (let k = 0; k < 5; k++) ferns.push([x, y, z, s * 0.6, s * 1.4, k * 1.26 + i, 0.5 + rand(k + i) * 0.5]) }
+    for (let i = 0; i < 260; i++) { const z = (rand(i) - 0.5) * 110, x = riv(z) + (rand(i + 3) - 0.5) * 11, s = 0.3 + rand(i + 4) * 1.1; rocks.push([x, ground(x, z), z, s, s * 0.6, i]) }
+    for (let i = 0; i < 900; i++) { const [x, y, z] = spot(i + 5000, 4); flowers.push([x, y + 0.35, z, 0.18, 0.18, i, -1.2]) }
+    for (let i = 0; i < 90; i++) { const x = (i % 30) * 2.6 - 38, y = Math.floor(i / 30) * 5; if (Math.abs(x) > 6) rocks.push([x, y, -58 - rand(i) * 3 - y / 3, 3 + rand(i) * 2, 3.5 + rand(i + 1) * 2, i]) }
+    return { trunks, leaves, palms, fronds, ferns, rocks, flowers, cross: cross(), frond, trunk: new THREE.CylinderGeometry(0.3, 0.65, 1, 9), rock: new THREE.DodecahedronGeometry(1, 1), leaf: leafTex(), fr: frondTex(), bark: noiseTex('#4a3626', '#7b6248', 900, 40), stone: noiseTex('#6b6f64', '#4c5a38', 1800, 5) }
   }, [])
-  useFrame(({ clock }) => { ref.current.position.x = Math.sin(clock.elapsedTime * 2) * sway })
-  return <instancedMesh ref={ref} args={[null, null, count]} castShadow frustumCulled={false}>{geo}<meshStandardMaterial color={color} roughness={0.9} flatShading /></instancedMesh>
+  const tint = snow ? '#e8f4ff' : '#ffffff'
+  return <>
+    <Many items={d.trunks} geo={d.trunk} map={d.bark} />
+    <Many items={d.palms} geo={d.trunk} map={d.bark} color="#c9b48c" />
+    <Many items={d.leaves} geo={d.cross} map={d.leaf} color={tint} sway={sway} />
+    <Many items={d.fronds} geo={d.frond} map={d.fr} color={tint} sway={sway} />
+    <Many items={d.ferns} geo={d.frond} map={d.fr} color={tint} sway={sway / 3} />
+    <Many items={d.rocks} geo={d.rock} map={d.stone} />
+    <Many items={d.flowers} geo={d.cross} color="#e0457b" />
+  </>
+}
+
+function Terrain({ snow }) {
+  const [geo, map] = useMemo(() => {
+    const g = new THREE.PlaneGeometry(220, 220, 180, 180).rotateX(-Math.PI / 2), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)))
+    g.computeVertexNormals()
+    const t = noiseTex('#35501f', '#668a2f', 2500, 6); t.repeat.set(30, 30); return [g, t]
+  }, [])
+  return <mesh geometry={geo} receiveShadow><meshStandardMaterial map={snow ? null : map} color={snow ? '#dfe8ec' : '#fff'} roughness={1} /></mesh>
+}
+
+function Water() {
+  const d = useMemo(() => {
+    const river = new THREE.PlaneGeometry(9, 116, 8, 120).rotateX(-Math.PI / 2), p = river.attributes.position
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + riv(p.getZ(i)))
+    river.computeVertexNormals()
+    const foam = noiseTex('#2a9c8c', '#d8fff4', 260, 22); foam.repeat.set(1, 8)
+    const fall = noiseTex('#8fc7cf', '#ffffff', 700, 60); fall.repeat.set(2, 1)
+    return { river, foam, fall }
+  }, [])
+  useFrame((_, dt) => { d.foam.offset.y += dt * 0.35; d.fall.offset.y += dt * 1.2 })
+  return <>
+    <mesh geometry={d.river} position-y={-0.9}><meshStandardMaterial map={d.foam} roughness={0.15} metalness={0.3} transparent opacity={0.9} /></mesh>
+    <mesh position={[riv(-56), 6.5, -56]}><planeGeometry args={[11, 16]} /><meshBasicMaterial map={d.fall} transparent opacity={0.85} /></mesh>
+  </>
 }
 
 function Creature({ spec, index, id, onPick }) {
@@ -68,11 +117,15 @@ function Fall({ count, color, speed, size }) {
   return <points ref={ref} key={count} frustumCulled={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[pos, 3]} /></bufferGeometry><pointsMaterial color={color} size={size} transparent opacity={0.7} /></points>
 }
 
+const TARGET = [0, 2, -12]
+const VIEWS = { waterfall: [[0, 7, -26], [0, 6, -56]], river: [[riv(20) + 4, 5, 26], [0, 0, -5]], mountains: [[0, 32, 50], [0, 12, -70]], forest: [[45, 28, 45], [0, 3, 0]] }
 function Focus({ focus }) {
   const { scene, camera, controls } = useThree()
   const t = useRef(0)
   useEffect(() => { t.current = focus ? 1.5 : 0 }, [focus])
   useFrame((_, d) => {
+    const v = focus?.startsWith('view:') && VIEWS[focus.slice(5)]
+    if (v && controls && t.current > 0) { t.current -= d; camera.position.lerp(new THREE.Vector3(...v[0]), 0.08); controls.target.lerp(new THREE.Vector3(...v[1]), 0.08); controls.update(); return }
     const o = focus && scene.getObjectByName(`${focus}-0`)
     if (!o || !controls || t.current <= 0) return
     t.current -= d
@@ -88,29 +141,26 @@ export default function World({ state, onPick }) {
   const night = hour < 5 || hour > 19, dusk = hour === 6 || hour >= 17 && hour <= 18
   const dull = ['rain', 'heavy', 'storm', 'fog', 'cloudy', 'snow'].includes(weather)
   const sun = [Math.cos((hour - 6) / 12 * Math.PI) * 60, Math.sin((hour - 6) / 12 * Math.PI) * 60, 20]
-  const bg = night ? '#07101f' : dusk ? '#c9825a' : dull ? '#8997a0' : '#a9cfe3'
+  const bg = night ? '#0b1626' : dusk ? '#d9a262' : dull ? '#6f8290' : '#a8bfa6'
   const sway = ['wind', 'storm'].includes(weather) ? 0.25 : 0.03
   const flash = useRef()
   useFrame(({ clock }) => { flash.current.intensity = weather === 'storm' && clock.elapsedTime % 5 < 0.12 ? 6 : 0 })
   const snow = weather === 'snow'
   return <>
     <color attach="background" args={[bg]} />
-    <fog attach="fog" args={[bg, weather === 'fog' ? 5 : 35, weather === 'fog' ? 45 : dull ? 100 : 170]} />
-    {!night && !dull && <Sky sunPosition={sun} />}
+    <fog attach="fog" args={[bg, weather === 'fog' ? 5 : 22, weather === 'fog' ? 45 : dull ? 90 : 130]} />
+    
     {night && <><Stars count={3000} /><mesh position={[-40, 45, -60]}><sphereGeometry args={[3, 24, 24]} /><meshBasicMaterial color="#e8eeff" fog={false} /></mesh></>}
     <hemisphereLight args={[bg, '#26301c', night ? 0.5 : 1]} />
     <directionalLight position={night ? [-40, 45, -60] : sun} color={night ? '#8fa8ff' : dusk ? '#ffa45c' : '#fff3dc'} intensity={night ? 0.5 : dull ? 0.8 : 2.2} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-40} shadow-camera-right={40} shadow-camera-top={40} shadow-camera-bottom={-40} />
     <ambientLight ref={flash} />
     <Terrain snow={snow} />
-    <mesh rotation-x={-Math.PI / 2} position={[0, -0.7, 0]}><circleGeometry args={[60, 64]} /><meshStandardMaterial color="#2c6c7c" metalness={0.6} roughness={weather.match(/rain|heavy|storm/) ? 0.6 : 0.1} transparent opacity={0.85} /></mesh>
-    <Scatter count={700} seed={1} y={1} size={1.2} color="#5a4030" geo={<cylinderGeometry args={[0.18, 0.3, 2.4, 7]} />} />
-    <Scatter count={700} seed={1} y={3.6} size={1.2} sway={sway} color={snow ? '#b9cdc4' : '#1f4d2b'} geo={<coneGeometry args={[1.5, 4, 9]} />} />
-    <Scatter count={4000} seed={50} y={0.3} size={0.7} sway={sway} color={snow ? '#cfdad5' : '#668a35'} geo={<coneGeometry args={[0.12, 0.8, 3]} />} />
-    <Scatter count={150} seed={300} y={0.2} size={0.9} color="#6d7370" geo={<dodecahedronGeometry args={[0.8]} />} />
+    <Water />
+    <Forest sway={sway} snow={snow} />
     {visible.flatMap(id => Array.from({ length: SPECIES[id].n }, (_, i) => <Creature key={id + i} id={id} index={i} spec={SPECIES[id]} onPick={onPick} />))}
     {['rain', 'heavy', 'storm'].includes(weather) && <Fall count={weather === 'rain' ? 3000 : 8000} color="#b8d4ee" speed={25} size={0.09} />}
     {snow && <Fall count={3000} color="#fff" speed={2.5} size={0.18} />}
-    <OrbitControls makeDefault maxPolarAngle={1.52} minDistance={3} maxDistance={90} />
+    <OrbitControls makeDefault target={TARGET} maxPolarAngle={1.52} minDistance={3} maxDistance={90} />
     <Focus focus={focus} />
   </>
 }

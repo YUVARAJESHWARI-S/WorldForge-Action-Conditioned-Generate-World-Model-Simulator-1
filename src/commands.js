@@ -16,6 +16,8 @@ const TIME = [[/midnight/, 0], [/sunrise/, 6], [/sunset/, 18], [/evening/, 17.5]
 
 export function run(text, state) {
   const t = text.toLowerCase().trim()
+  const v = t.match(/(?:show|view|go to).*(waterfall|river|mountains?|forest)/)
+  if (v) { const n = v[1].replace(/^mountain$/, 'mountains'); return { state: { ...state, focus: 'view:' + n }, msg: `Camera moved to the ${n}.` } }
   const w = WEATHER.find(([r]) => r.test(t))
   if (w) return { state: { ...state, weather: w[1] }, msg: `Weather set to ${w[1]}.` }
   const h = TIME.find(([r]) => r.test(t))
