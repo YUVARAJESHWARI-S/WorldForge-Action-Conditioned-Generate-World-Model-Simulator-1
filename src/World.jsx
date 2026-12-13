@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF, useAnimations, Stars, OrbitControls } from '@react-three/drei'
+import { useGLTF, useAnimations, useTexture, Environment, Lightformer, Stars, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import { Tree } from '@dgreenheck/ez-tree'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { SPECIES } from './commands.js'
@@ -37,16 +38,18 @@ function Forest({ sway, snow }) {
     frond.computeVertexNormals()
     const spot = (i, min) => { for (let k = 0; ; k++) { const x = (rand(i + k * 37) - 0.5) * 130, z = (rand(i + k * 53 + 5) - 0.5) * 130; if (Math.abs(x - riv(z)) > min && !(Math.abs(x) < 14 && z > 8 && min > 5)) return [x, ground(x, z), z] } }
     const trunks = [], leaves = [], palms = [], fronds = [], ferns = [], rocks = [], flowers = []
-    for (let i = 0; i < 230; i++) { const [x, y, z] = spot(i, 9), h = 7 + rand(i) * 9; trunks.push([x, y + h / 2, z, 0.5 + rand(i + 1), h, rand(i) * 6]); for (let k = 0; k < 16; k++) { const s = 3 + rand(i + k) * 3; leaves.push([x + (rand(i * 16 + k) - 0.5) * 8, y + h + (rand(i * 17 + k) - 0.4) * 4, z + (rand(i * 19 + k) - 0.5) * 8, s, s, rand(k) * 6]) } }
+    const real = []; for (let i = 0; i < 75; i++) { const [x, y, z] = spot(i + 300, 10); real.push([x, y, z, 12 + rand(i) * 9]) }
+    for (let i = 0; i < 150; i++) { const [x, y, z] = spot(i, 28), h = 7 + rand(i) * 9; trunks.push([x, y + h / 2, z, 0.5 + rand(i + 1), h, rand(i) * 6]); for (let k = 0; k < 16; k++) { const s = 3 + rand(i + k) * 3; leaves.push([x + (rand(i * 16 + k) - 0.5) * 8, y + h + (rand(i * 17 + k) - 0.4) * 4, z + (rand(i * 19 + k) - 0.5) * 8, s, s, rand(k) * 6]) } }
     for (let i = 0; i < 45; i++) { const [x, y, z] = spot(i + 900, 6), h = 5 + rand(i) * 5; palms.push([x, y + h / 2, z, 0.3, h, 0]); for (let k = 0; k < 11; k++) fronds.push([x, y + h, z, 1.8, 4.5, k * 0.57, 0.7 + rand(k + i) * 0.7]) }
     for (let i = 0; i < 1300; i++) { const [x, y, z] = spot(i + 2000, 3.5), s = 0.5 + rand(i) * 1.3; for (let k = 0; k < 5; k++) ferns.push([x, y, z, s * 0.6, s * 1.4, k * 1.26 + i, 0.5 + rand(k + i) * 0.5]) }
     for (let i = 0; i < 260; i++) { const z = (rand(i) - 0.5) * 110, x = riv(z) + (rand(i + 3) - 0.5) * 11, s = 0.3 + rand(i + 4) * 1.1; rocks.push([x, ground(x, z), z, s, s * 0.6, i]) }
     for (let i = 0; i < 900; i++) { const [x, y, z] = spot(i + 5000, 4); flowers.push([x, y + 0.35, z, 0.18, 0.18, i, -1.2]) }
     for (let i = 0; i < 90; i++) { const x = (i % 30) * 2.6 - 38, y = Math.floor(i / 30) * 5; if (Math.abs(x) > 6) rocks.push([x, y, -58 - rand(i) * 3 - y / 3, 3 + rand(i) * 2, 3.5 + rand(i + 1) * 2, i]) }
-    return { trunks, leaves, palms, fronds, ferns, rocks, flowers, cross: cross(), frond, trunk: new THREE.CylinderGeometry(0.3, 0.65, 1, 9), rock: new THREE.DodecahedronGeometry(1, 1), leaf: leafTex(), fr: frondTex(), bark: noiseTex('#4a3626', '#7b6248', 900, 40), stone: noiseTex('#6b6f64', '#4c5a38', 1800, 5) }
+    return { real, trunks, leaves, palms, fronds, ferns, rocks, flowers, cross: cross(), frond, trunk: new THREE.CylinderGeometry(0.3, 0.65, 1, 9), rock: new THREE.DodecahedronGeometry(1, 1), leaf: leafTex(), fr: frondTex(), bark: noiseTex('#4a3626', '#7b6248', 900, 40), stone: noiseTex('#6b6f64', '#4c5a38', 1800, 5) }
   }, [])
   const tint = snow ? '#e8f4ff' : '#ffffff'
   return <>
+    <RealTrees spots={d.real} />
     <Many items={d.trunks} geo={d.trunk} map={d.bark} />
     <Many items={d.palms} geo={d.trunk} map={d.bark} color="#c9b48c" />
     <Many items={d.leaves} geo={d.cross} map={d.leaf} color={tint} sway={sway} />
@@ -57,29 +60,47 @@ function Forest({ sway, snow }) {
   </>
 }
 
+function RealTrees({ spots }) {
+  const meshes = useMemo(() => ['Oak Medium', 'Ash Medium', 'Aspen Medium'].flatMap((name, v) => {
+    const t = new Tree(); t.loadPreset(name); t.options.seed = 11 + v; t.generate()
+    const h = new THREE.Box3().setFromObject(t).max.y, list = spots.filter((_, i) => i % 3 === v), o = new THREE.Object3D()
+    return [t.branchesMesh, t.leavesMesh].map(m => {
+      const mat = m === t.leavesMesh ? new THREE.MeshStandardMaterial({ map: m.material.map, color: '#b5d98a', alphaTest: 0.5, side: THREE.DoubleSide }) : m.material
+      const im = new THREE.InstancedMesh(m.geometry, mat, list.length)
+      list.forEach(([x, y, z, tall], i) => { o.position.set(x, y - 0.2, z); o.scale.setScalar(tall / h); o.rotation.y = i * 2.4; o.updateMatrix(); im.setMatrixAt(i, o.matrix) })
+      im.castShadow = im.receiveShadow = true; im.frustumCulled = false; return im
+    })
+  }), [spots])
+  return meshes.map(m => <primitive key={m.uuid} object={m} />)
+}
+
 function Terrain({ snow }) {
   const [geo, map] = useMemo(() => {
     const g = new THREE.PlaneGeometry(220, 220, 180, 180).rotateX(-Math.PI / 2), p = g.attributes.position
     for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)))
     g.computeVertexNormals()
-    const t = noiseTex('#35501f', '#668a2f', 2500, 6); t.repeat.set(30, 30); return [g, t]
+    const t = noiseTex('#2f4420', '#6f8038', 2500, 6); t.repeat.set(30, 30); return [g, t]
   }, [])
   return <mesh geometry={geo} receiveShadow><meshStandardMaterial map={snow ? null : map} color={snow ? '#dfe8ec' : '#fff'} roughness={1} /></mesh>
 }
 
 function Water() {
+  const normals = useTexture('/waternormals.jpg')
   const d = useMemo(() => {
+    normals.wrapS = normals.wrapT = THREE.RepeatWrapping
     const river = new THREE.PlaneGeometry(9, 116, 8, 120).rotateX(-Math.PI / 2), p = river.attributes.position
     for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + riv(p.getZ(i)))
     river.computeVertexNormals()
-    const foam = noiseTex('#2a9c8c', '#d8fff4', 260, 22); foam.repeat.set(1, 8)
+    normals.repeat.set(2, 24)
+    const foam = noiseTex('#000000', '#ffffff', 220, 16); foam.repeat.set(1, 8)
     const fall = noiseTex('#8fc7cf', '#ffffff', 700, 60); fall.repeat.set(2, 1)
     return { river, foam, fall }
   }, [])
-  useFrame((_, dt) => { d.foam.offset.y += dt * 0.35; d.fall.offset.y += dt * 1.2 })
+  useFrame((_, dt) => { d.foam.offset.y += dt * 0.35; normals.offset.y += dt * 0.5; d.fall.offset.y += dt * 1.2 })
   return <>
-    <mesh geometry={d.river} position-y={-0.9}><meshStandardMaterial map={d.foam} roughness={0.15} metalness={0.3} transparent opacity={0.9} /></mesh>
+    <mesh geometry={d.river} position-y={-0.9}><meshPhysicalMaterial color="#1f8f7e" normalMap={normals} roughness={0.05} metalness={0.35} envMapIntensity={1.6} transparent opacity={0.85} /></mesh>
     <mesh position={[riv(-56), 6.5, -56]}><planeGeometry args={[11, 16]} /><meshBasicMaterial map={d.fall} transparent opacity={0.85} /></mesh>
+    <mesh geometry={d.river} position-y={-0.86}><meshBasicMaterial color="#e8fff8" alphaMap={d.foam} transparent opacity={0.45} depthWrite={false} /></mesh>
   </>
 }
 
@@ -141,7 +162,7 @@ export default function World({ state, onPick }) {
   const night = hour < 5 || hour > 19, dusk = hour === 6 || hour >= 17 && hour <= 18
   const dull = ['rain', 'heavy', 'storm', 'fog', 'cloudy', 'snow'].includes(weather)
   const sun = [Math.cos((hour - 6) / 12 * Math.PI) * 60, Math.sin((hour - 6) / 12 * Math.PI) * 60, 20]
-  const bg = night ? '#0b1626' : dusk ? '#d9a262' : dull ? '#6f8290' : '#a8bfa6'
+  const bg = night ? '#0b1626' : dusk ? '#d9a262' : dull ? '#6f8290' : '#b9c9a8'
   const sway = ['wind', 'storm'].includes(weather) ? 0.25 : 0.03
   const flash = useRef()
   useFrame(({ clock }) => { flash.current.intensity = weather === 'storm' && clock.elapsedTime % 5 < 0.12 ? 6 : 0 })
@@ -156,6 +177,7 @@ export default function World({ state, onPick }) {
     <ambientLight ref={flash} />
     <Terrain snow={snow} />
     <Water />
+    <Environment resolution={64}><Lightformer intensity={night ? 0.1 : 1.5} color={bg} position={[0, 10, 0]} scale={30} rotation-x={Math.PI / 2} /><Lightformer intensity={night ? 0.2 : 2} color="#ffe2a8" position={[0, 4, -20]} scale={12} /></Environment>
     <Forest sway={sway} snow={snow} />
     {visible.flatMap(id => Array.from({ length: SPECIES[id].n }, (_, i) => <Creature key={id + i} id={id} index={i} spec={SPECIES[id]} onPick={onPick} />))}
     {['rain', 'heavy', 'storm'].includes(weather) && <Fall count={weather === 'rain' ? 3000 : 8000} color="#b8d4ee" speed={25} size={0.09} />}

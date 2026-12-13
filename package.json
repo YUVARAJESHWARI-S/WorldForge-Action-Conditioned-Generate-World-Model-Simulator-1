@@ -1,4 +1,1 @@
-{"name":"realm-forest","private":true,"version":"0.1.0","type":"module",
-"scripts":{"dev":"vite","build":"vite build","preview":"vite preview","test":"node test.js","eval":"node eval.js"},
-"dependencies":{"react":"^18.3.1","react-dom":"^18.3.1","three":"^0.170.0","@react-three/fiber":"^8.17.10","@react-three/drei":"^9.117.0"},
-"devDependencies":{"vite":"^5.4.11"}}
+{"name":"realm-forest","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview","test":"node test.js","eval":"node eval.js"},"dependencies":{"@dgreenheck/ez-tree":"^1.1.0","@react-three/drei":"^9.117.0","@react-three/fiber":"^8.17.10","react":"^18.3.1","react-dom":"^18.3.1","three":"^0.170.0"},"devDependencies":{"vite":"^5.4.11"}}
