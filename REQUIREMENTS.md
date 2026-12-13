@@ -20,7 +20,8 @@
 | Animals | Fox, horse, parrot, flamingo, stork only |
 | Tiger, elephant, deer and other species | Missing: need licensed .glb models |
 | Humans, weather, day/night, commands, click info | Built |
-| Walk/run | Walk only for most; no run |
-| First-person, HDRI, LOD, volumetric light | Not built |
+| Walk/run | Built for some characters |
+| HDRI, LOD, volumetric light | Not built |
+| City side, keyboard walking | Built |
 
 Reference images in docs/reference are third-party visual targets: do not publish them or use them as assets.

@@ -5,11 +5,12 @@ import * as THREE from 'three'
 import { Tree } from '@dgreenheck/ez-tree'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import City from './City.jsx'
 import { SPECIES } from './commands.js'
 
 const rand = i => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x) }
 const riv = z => Math.sin(z * 0.06) * 8
-export const ground = (x, z) => Math.sin(x * 0.09) * Math.cos(z * 0.07) * 1.5 + Math.max(0, Math.hypot(x, z) - 55) * 0.4 - Math.max(0, 1 - Math.abs(x - riv(z)) / 7) * 2.5 + 0.5
+export const ground = (x, z) => x > 20 ? 0.55 : Math.sin(x * 0.09) * Math.cos(z * 0.07) * 1.5 + Math.max(0, Math.hypot(x, z) - 55) * 0.4 - Math.max(0, 1 - Math.abs(x - riv(z)) / 7) * 2.5 + 0.5
 
 function paint(draw, w = 256, h = 256) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
@@ -36,7 +37,7 @@ function Forest({ sway, snow }) {
     const frond = new THREE.PlaneGeometry(1, 1, 1, 8).translate(0, 0.5, 0)
     const p = frond.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getY(i) ** 2 * 0.55)
     frond.computeVertexNormals()
-    const spot = (i, min) => { for (let k = 0; ; k++) { const x = (rand(i + k * 37) - 0.5) * 130, z = (rand(i + k * 53 + 5) - 0.5) * 130; if (Math.abs(x - riv(z)) > min && !(Math.abs(x) < 14 && z > 8 && min > 5)) return [x, ground(x, z), z] } }
+    const spot = (i, min) => { for (let k = 0; ; k++) { const x = (rand(i + k * 37) - 0.5) * 130, z = (rand(i + k * 53 + 5) - 0.5) * 130; if (x < 21 && Math.abs(x - riv(z)) > min && !(Math.abs(x) < 14 && z > 8 && min > 5)) return [x, ground(x, z), z] } }
     const trunks = [], leaves = [], palms = [], fronds = [], ferns = [], rocks = [], flowers = []
     const real = []; for (let i = 0; i < 75; i++) { const [x, y, z] = spot(i + 300, 10); real.push([x, y, z, 12 + rand(i) * 9]) }
     for (let i = 0; i < 150; i++) { const [x, y, z] = spot(i, 28), h = 7 + rand(i) * 9; trunks.push([x, y + h / 2, z, 0.5 + rand(i + 1), h, rand(i) * 6]); for (let k = 0; k < 16; k++) { const s = 3 + rand(i + k) * 3; leaves.push([x + (rand(i * 16 + k) - 0.5) * 8, y + h + (rand(i * 17 + k) - 0.4) * 4, z + (rand(i * 19 + k) - 0.5) * 8, s, s, rand(k) * 6]) } }
@@ -111,20 +112,43 @@ function Creature({ spec, index, id, onPick }) {
   const ref = useRef()
   const { actions, names } = useAnimations(animations, ref)
   const walks = index % 2 === 1 || !spec.clips
+  const runs = index === 1 && ['fox', 'visitor', 'researcher'].includes(id)
   useEffect(() => {
-    const a = actions[spec.clips?.[walks ? 1 : 0]] || actions[names[0]]
+    const a = actions[runs ? (id === 'fox' ? 'Run' : id === 'visitor' ? 'Run' : 'run') : spec.clips?.[walks ? 1 : 0]] || actions[names[0]]
     a?.reset().play(); return () => a?.stop()
   }, [actions])
   const seed = index * 7 + spec.file.length * 13
   useFrame(({ clock }) => {
-    const r = 8 + rand(seed) * 16, speed = walks ? (spec.fly ? 0.3 : 1.3 / r) : 0
+    const r = 8 + rand(seed) * 16, speed = walks ? (spec.fly ? 0.3 : (runs ? 4 : 1.3) / r) : 0
     const a = rand(seed + 1) * 6.283 + clock.elapsedTime * speed
-    const x = Math.cos(a) * r, z = Math.sin(a) * r
+    const x = (id === 'visitor' ? 40 : 0) + Math.cos(a) * (id === 'visitor' ? 0.8 : r), z = Math.sin(a) * r
     ref.current.position.set(x, ground(x, z) + (spec.fly || 0), z)
     // Soldier faces -Z, other models face +Z
     ref.current.rotation.y = -a + (spec.file === 'Soldier' ? Math.PI : 0)
   })
   return <group ref={ref} name={`${id}-${index}`} onClick={e => { e.stopPropagation(); onPick(id) }}><primitive object={model} scale={scale} /></group>
+}
+
+// W A S D or arrow keys walk at eye height
+function Walk() {
+  const { camera, controls } = useThree()
+  const keys = useRef(new Set())
+  useEffect(() => {
+    const set = on => e => { if (e.target.tagName !== 'INPUT') keys.current[on ? 'add' : 'delete'](e.code) }
+    const down = set(true), up = set(false)
+    addEventListener('keydown', down); addEventListener('keyup', up)
+    return () => { removeEventListener('keydown', down); removeEventListener('keyup', up) }
+  }, [])
+  useFrame((_, dt) => {
+    const k = keys.current, has = (a, b) => +(k.has(a) || k.has(b))
+    const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft')
+    if (!controls || !(f || r)) return
+    const dir = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+    const move = dir.clone().multiplyScalar(f).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(r)).multiplyScalar(10 * dt)
+    camera.position.add(move); camera.position.y = ground(camera.position.x, camera.position.z) + 2.2
+    controls.target.copy(camera.position).addScaledVector(dir, 4)
+  })
+  return null
 }
 
 function Fall({ count, color, speed, size }) {
@@ -138,8 +162,8 @@ function Fall({ count, color, speed, size }) {
   return <points ref={ref} key={count} frustumCulled={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[pos, 3]} /></bufferGeometry><pointsMaterial color={color} size={size} transparent opacity={0.7} /></points>
 }
 
-const TARGET = [0, 2, -12]
-const VIEWS = { waterfall: [[0, 7, -26], [0, 6, -56]], river: [[riv(20) + 4, 5, 26], [0, 0, -5]], mountains: [[0, 32, 50], [0, 12, -70]], forest: [[45, 28, 45], [0, 3, 0]] }
+const TARGET = [16, 2, -10]
+const VIEWS = { city: [[5, 30, 40], [45, 4, -5]], temple: [[14, 11, -4], [34, 8, -18]], station: [[15, 10, 18], [35, 8, 6]], beach: [[8, 18, 98], [40, 3, 70]], waterfall: [[0, 7, -26], [0, 6, -56]], river: [[riv(20) + 4, 5, 26], [0, 0, -5]], mountains: [[0, 32, 50], [0, 12, -70]], forest: [[45, 28, 45], [0, 3, 0]] }
 function Focus({ focus }) {
   const { scene, camera, controls } = useThree()
   const t = useRef(0)
@@ -169,7 +193,7 @@ export default function World({ state, onPick }) {
   const snow = weather === 'snow'
   return <>
     <color attach="background" args={[bg]} />
-    <fog attach="fog" args={[bg, weather === 'fog' ? 5 : 22, weather === 'fog' ? 45 : dull ? 90 : 130]} />
+    <fog attach="fog" args={[bg, weather === 'fog' ? 5 : 55, weather === 'fog' ? 45 : dull ? 130 : 220]} />
     
     {night && <><Stars count={3000} /><mesh position={[-40, 45, -60]}><sphereGeometry args={[3, 24, 24]} /><meshBasicMaterial color="#e8eeff" fog={false} /></mesh></>}
     <hemisphereLight args={[bg, '#26301c', night ? 0.5 : 1]} />
@@ -177,12 +201,14 @@ export default function World({ state, onPick }) {
     <ambientLight ref={flash} />
     <Terrain snow={snow} />
     <Water />
+    <City night={night} />
+    <Walk />
     <Environment resolution={64}><Lightformer intensity={night ? 0.1 : 1.5} color={bg} position={[0, 10, 0]} scale={30} rotation-x={Math.PI / 2} /><Lightformer intensity={night ? 0.2 : 2} color="#ffe2a8" position={[0, 4, -20]} scale={12} /></Environment>
     <Forest sway={sway} snow={snow} />
     {visible.flatMap(id => Array.from({ length: SPECIES[id].n }, (_, i) => <Creature key={id + i} id={id} index={i} spec={SPECIES[id]} onPick={onPick} />))}
     {['rain', 'heavy', 'storm'].includes(weather) && <Fall count={weather === 'rain' ? 3000 : 8000} color="#b8d4ee" speed={25} size={0.09} />}
     {snow && <Fall count={3000} color="#fff" speed={2.5} size={0.18} />}
-    <OrbitControls makeDefault target={TARGET} maxPolarAngle={1.52} minDistance={3} maxDistance={90} />
+    <OrbitControls makeDefault target={TARGET} maxPolarAngle={1.52} minDistance={3} maxDistance={170} />
     <Focus focus={focus} />
   </>
 }

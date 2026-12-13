@@ -23,7 +23,7 @@ export default function App() {
     setState(r.state); setMsg(r.msg); setLog(l => [`${action} → ${r.state.weather}, ${r.state.hour}:00 (${r.source})`, ...l].slice(0, 5))
   }
   return <>
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [7, 7, 30], fov: 55 }}>
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [2, 34, 62], fov: 55 }}>
       <Suspense fallback={null}><World state={state} onPick={pick} /></Suspense>
     </Canvas>
     <Loading />
@@ -32,7 +32,7 @@ export default function App() {
     <div className="panel">
       <p role="status">{msg}</p>
       {log.map((x, i) => <small key={i} style={{ display: 'block', opacity: 0.7 }}>{x}</small>)}
-      <div>{['Show all animals', 'Show waterfall', 'Show river', 'Hide humans', 'Sunny', 'Heavy rain', 'Snow', 'Fog', 'Daytime', 'Sunset', 'Night'].map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>
+      <div>{['Show all animals', 'Show waterfall', 'Show river', 'Show city', 'Show temple', 'Hide humans', 'Sunny', 'Heavy rain', 'Snow', 'Fog', 'Daytime', 'Sunset', 'Night'].map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>
       <input value={text} placeholder="e.g. show fox" aria-label="Command" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && text && send(text)} />
     </div>
   </>

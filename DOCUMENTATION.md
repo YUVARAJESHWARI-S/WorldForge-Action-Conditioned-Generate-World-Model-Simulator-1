@@ -9,3 +9,6 @@ src/App.jsx UI and action log; src/World.jsx 3D scene; src/commands.js parser; s
 1. show all animals 2. start a thunderstorm (birds shelter) 3. wait 9 hours 4. make it sunny 5. hide humans
 ## Test
 `npm test`, `npm run eval`
+
+## City side
+Chennai-inspired, stylised: gopuram, station, lighthouse, beach, autos, buses. Commands: show city / temple / station / beach. Walk with W A S D (click outside the text box first).
