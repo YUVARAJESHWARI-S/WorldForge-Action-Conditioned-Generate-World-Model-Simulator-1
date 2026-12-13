@@ -65,7 +65,7 @@ function Vehicle({ i }) {
 
 export default function City({ night }) {
   const mats = useMemo(() => ({ walls: ['#e9d8b4', '#d99c85', '#a9c9c2', '#e8c65a', '#d5d3cf', '#c4806a'].map(c => ({ day: floorTex(false, c), lit: floorTex(true, c) })), signs: SHOPS.map(signTex) }), [])
-  const blocks = useMemo(() => [27, 35, 53, 62, 71, 80].flatMap((x, i) => Array.from({ length: 13 }, (_, j) => ({ x, z: j * 9 - 54, h: 4 + rand(i * 20 + j) * (x > 50 ? 20 : 7), c: ['#f1e3c6', '#e8b7a0', '#b9d3cf', '#f3d36b', '#d9d9de', '#cf8f77'][(i + j) % 6] }))).filter(b => !(b.x === 35 && Math.abs(b.z) < 30)), [])
+  const blocks = useMemo(() => [27, 35, 53, 62, 71, 80].flatMap((x, i) => Array.from({ length: 13 }, (_, j) => ({ x, z: j * 9 - 54, h: 4 + rand(i * 20 + j) * (x > 50 ? 9 : 7), c: ['#f1e3c6', '#e8b7a0', '#b9d3cf', '#f3d36b', '#d9d9de', '#cf8f77'][(i + j) % 6] }))).filter(b => !(b.x === 35 && Math.abs(b.z) < 30)), [])
   return <group>
     <Box p={[57, 0.35, 0]} s={[68, 0.4, 124]} c="#9a958b" />
     <Box p={[44, 0.58, 0]} s={[7, 0.1, 124]} c="#2e3033" />

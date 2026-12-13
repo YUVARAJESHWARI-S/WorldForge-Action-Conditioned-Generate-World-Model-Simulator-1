@@ -12,3 +12,5 @@ src/App.jsx UI and action log; src/World.jsx 3D scene; src/commands.js parser; s
 
 ## City side
 Chennai-inspired, stylised: gopuram, station, lighthouse, beach, autos, buses. Commands: show city / temple / station / beach. Walk with W A S D (click outside the text box first).
+
+Places: mall, bus stand, auto stand, hospital, school, college, church, mosque, police, fire, bank, cinema, market, hotel, petrol, park, it park, library, stadium, post office, metro. Use `show <place>` or the list in the command box.

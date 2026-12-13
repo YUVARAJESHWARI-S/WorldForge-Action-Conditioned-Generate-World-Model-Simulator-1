@@ -1,3 +1,4 @@
+import { findPlace } from './places.js'
 // file = model in public/models. Add a .glb and an entry to add a species.
 export const SPECIES = {
   fox: { file: 'Fox', h: 1.4, n: 4, clips: ['Survey', 'Walk'], info: 'Omnivore, forest edge' },
@@ -16,6 +17,8 @@ const TIME = [[/midnight/, 0], [/sunrise/, 6], [/sunset/, 18], [/evening/, 17.5]
 
 export function run(text, state) {
   const t = text.toLowerCase().trim()
+  const pl = /(show|view|go to)/.test(t) && findPlace(t)
+  if (pl) return { state: { ...state, focus: 'view:' + pl.key }, msg: `Camera moved to the ${pl.key}.` }
   const v = t.match(/(?:show|view|go to).*(waterfall|river|mountains?|forest|city|chennai|temple|station|beach)/)
   if (v) { const n = v[1].replace(/^mountain$/, 'mountains').replace('chennai', 'city'); return { state: { ...state, focus: 'view:' + n }, msg: `Camera moved to the ${n}.` } }
   const w = WEATHER.find(([r]) => r.test(t))

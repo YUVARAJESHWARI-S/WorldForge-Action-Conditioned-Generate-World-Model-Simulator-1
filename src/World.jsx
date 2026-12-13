@@ -6,6 +6,8 @@ import { Tree } from '@dgreenheck/ez-tree'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import City from './City.jsx'
+import Places from './Places.jsx'
+import { PLACES } from './places.js'
 import { SPECIES } from './commands.js'
 
 const rand = i => { const x = Math.sin(i * 91.7) * 43758.5; return x - Math.floor(x) }
@@ -169,7 +171,8 @@ function Focus({ focus }) {
   const t = useRef(0)
   useEffect(() => { t.current = focus ? 1.5 : 0 }, [focus])
   useFrame((_, d) => {
-    const v = focus?.startsWith('view:') && VIEWS[focus.slice(5)]
+    const name = focus?.startsWith('view:') && focus.slice(5), pl = PLACES.find(p => p.key === name)
+    const v = name && (VIEWS[name] || pl && [[pl.x - 24, 17, pl.z + 16], [pl.x, 4, pl.z]])
     if (v && controls && t.current > 0) { t.current -= d; camera.position.lerp(new THREE.Vector3(...v[0]), 0.08); controls.target.lerp(new THREE.Vector3(...v[1]), 0.08); controls.update(); return }
     const o = focus && scene.getObjectByName(`${focus}-0`)
     if (!o || !controls || t.current <= 0) return
@@ -202,6 +205,7 @@ export default function World({ state, onPick }) {
     <Terrain snow={snow} />
     <Water />
     <City night={night} />
+    <Places />
     <Walk />
     <Environment resolution={64}><Lightformer intensity={night ? 0.1 : 1.5} color={bg} position={[0, 10, 0]} scale={30} rotation-x={Math.PI / 2} /><Lightformer intensity={night ? 0.2 : 2} color="#ffe2a8" position={[0, 4, -20]} scale={12} /></Environment>
     <Forest sway={sway} snow={snow} />

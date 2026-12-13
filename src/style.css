@@ -1,7 +1,11 @@
 body{margin:0;font:14px system-ui,sans-serif;color:#eafff4;background:#07101f}
 #root{height:100vh}
 .panel,aside,.full,.loading{position:fixed;background:#0c2420d9;border:1px solid #5fe0b066;border-radius:10px;padding:10px}
-.panel{bottom:12px;left:50%;transform:translateX(-50%);width:min(640px,88vw)}
+.panel{bottom:10px;left:10px;width:min(250px,70vw);font-size:12px}
+.panel button{font-size:11px;padding:3px 7px}
+.panel p{margin:6px 0}
+.panel small{display:block;opacity:.7}
+.panel select{width:100%;margin:4px 0;padding:5px;background:#06141a;color:inherit;border:1px solid #5fe0b0;border-radius:6px}
 aside{top:60px;right:12px;text-transform:capitalize}
 .full{top:12px;right:12px}
 .loading{top:45%;left:40%}

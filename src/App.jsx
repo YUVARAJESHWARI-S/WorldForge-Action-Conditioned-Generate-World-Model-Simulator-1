@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
 import World from './World.jsx'
+import { PLACES } from './places.js'
 import { initial, SPECIES } from './commands.js'
 import { step } from './worldmodel.js'
 
@@ -13,6 +14,7 @@ export default function App() {
   const [state, setState] = useState(initial)
   const [msg, setMsg] = useState('Type a command, or click an animal or person.')
   const [text, setText] = useState('')
+  const [open, setOpen] = useState(true)
   const [picked, pick] = useState(null)
   const [log, setLog] = useState([])
   const send = async action => {
@@ -30,10 +32,17 @@ export default function App() {
     <button className="full" onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>Full screen</button>
     {picked && <aside><h2>{picked}</h2><p>{SPECIES[picked].info}</p><button onClick={() => pick(null)}>Close</button></aside>}
     <div className="panel">
-      <p role="status">{msg}</p>
-      {log.map((x, i) => <small key={i} style={{ display: 'block', opacity: 0.7 }}>{x}</small>)}
-      <div>{['Show all animals', 'Show waterfall', 'Show river', 'Show city', 'Show temple', 'Hide humans', 'Sunny', 'Heavy rain', 'Snow', 'Fog', 'Daytime', 'Sunset', 'Night'].map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>
-      <input value={text} placeholder="e.g. show fox" aria-label="Command" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && text && send(text)} />
+      <button className="toggle" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Commands'}</button>
+      {open && <>
+        <p role="status">{msg}</p>
+        {log.slice(0, 2).map((x, i) => <small key={i}>{x}</small>)}
+        <select aria-label="Go to place" value="" onChange={e => send('show ' + e.target.value)}>
+          <option value="" disabled>Go to a place…</option>
+          {['forest', 'river', 'waterfall', 'city', 'temple', 'station', 'beach', ...PLACES.map(p => p.key)].map(k => <option key={k}>{k}</option>)}
+        </select>
+        <div>{['Show all animals', 'Hide humans', 'Sunny', 'Heavy rain', 'Fog', 'Daytime', 'Night'].map(c => <button key={c} onClick={() => send(c)}>{c}</button>)}</div>
+        <input value={text} placeholder="e.g. show mall" aria-label="Command" onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && text && send(text)} />
+      </>}
     </div>
   </>
 }
