@@ -146,9 +146,10 @@ function Walk() {
     const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft')
     if (!controls || !(f || r)) return
     const dir = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+    const dist = camera.position.distanceTo(controls.target)
     const move = dir.clone().multiplyScalar(f).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(r)).multiplyScalar(10 * dt)
     camera.position.add(move); camera.position.y = ground(camera.position.x, camera.position.z) + 2.2
-    controls.target.copy(camera.position).addScaledVector(dir, 4)
+    controls.target.copy(camera.position).addScaledVector(dir, Math.min(dist, 4))
   })
   return null
 }
@@ -184,7 +185,70 @@ function Focus({ focus }) {
   return null
 }
 
-export default function World({ state, onPick }) {
+// stand in one spot at eye height and turn with the mouse
+function LookAround({ on }) {
+  const { camera, controls } = useThree()
+  useEffect(() => {
+    if (!controls) return
+    const dir = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize()
+    if (on) {
+      const { x, z } = controls.target
+      camera.position.set(x, ground(x, z) + 2.2, z)
+      controls.target.copy(camera.position).addScaledVector(dir, 0.1)
+    } else if (camera.position.distanceTo(controls.target) < 1) {
+      controls.target.copy(camera.position).addScaledVector(dir, 8)
+      camera.position.addScaledVector(dir, -8).y += 5
+    }
+  }, [on])
+  useEffect(() => {
+    if (!on || !controls) return
+    let base = null
+    const move = e => {
+      if (e.target.tagName !== 'CANVAS') return
+      // one screen width of cursor travel = one full turn
+      const turn = -(e.clientX / innerWidth) * Math.PI * 2
+      const d = camera.getWorldDirection(new THREE.Vector3())
+      base ??= Math.atan2(d.x, d.z) - turn
+      const yaw = base + turn, pitch = (0.5 - e.clientY / innerHeight) * 2.2
+      controls.target.copy(camera.position).add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(0.1))
+      controls.update()
+    }
+    addEventListener('pointermove', move)
+    return () => removeEventListener('pointermove', move)
+  }, [on, controls])
+  return null
+}
+
+// moving the cursor turns the view, no click needed; resting at a side edge keeps turning
+function CursorRotate() {
+  const { camera, controls, gl } = useThree()
+  const s = useRef({ last: null, edge: 0, dx: 0, dy: 0 })
+  useEffect(() => {
+    const el = gl.domElement
+    const move = e => {
+      const m = s.current, w = el.clientWidth
+      if (m.last && !e.buttons) { m.dx += e.clientX - m.last[0]; m.dy += e.clientY - m.last[1] }
+      m.last = [e.clientX, e.clientY]
+      m.edge = e.clientX < w * 0.04 ? -1 : e.clientX > w * 0.96 ? 1 : 0
+    }
+    const leave = () => { s.current.last = null; s.current.edge = 0 }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerleave', leave)
+    return () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerleave', leave) }
+  }, [gl])
+  useFrame((_, dt) => {
+    const m = s.current
+    if (!controls || !(m.dx || m.dy || m.edge)) return
+    const o = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
+    o.theta -= m.dx / gl.domElement.clientWidth * Math.PI * 2 + m.edge * dt
+    o.phi = THREE.MathUtils.clamp(o.phi - m.dy / gl.domElement.clientHeight * 2, Math.max(0.15, controls.minPolarAngle), controls.maxPolarAngle)
+    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(o))
+    m.dx = m.dy = 0
+    controls.update()
+  })
+  return null
+}
+
+export default function World({ state, onPick, look }) {
   const { weather, hour, visible, focus } = state
   const night = hour < 5 || hour > 19, dusk = hour === 6 || hour >= 17 && hour <= 18
   const dull = ['rain', 'heavy', 'storm', 'fog', 'cloudy', 'snow'].includes(weather)
@@ -212,7 +276,9 @@ export default function World({ state, onPick }) {
     {visible.flatMap(id => Array.from({ length: SPECIES[id].n }, (_, i) => <Creature key={id + i} id={id} index={i} spec={SPECIES[id]} onPick={onPick} />))}
     {['rain', 'heavy', 'storm'].includes(weather) && <Fall count={weather === 'rain' ? 3000 : 8000} color="#b8d4ee" speed={25} size={0.09} />}
     {snow && <Fall count={3000} color="#fff" speed={2.5} size={0.18} />}
-    <OrbitControls makeDefault target={TARGET} maxPolarAngle={1.52} minDistance={3} maxDistance={170} />
+    <OrbitControls makeDefault target={TARGET} minPolarAngle={look ? 0.3 : 0} maxPolarAngle={look ? 2.8 : 1.52} minDistance={look ? 0.1 : 3} maxDistance={look ? 0.1 : 170} enableZoom={!look} enablePan={!look} enableRotate={!look} />
+    <LookAround on={look} />
+    <CursorRotate />
     <Focus focus={focus} />
   </>
 }

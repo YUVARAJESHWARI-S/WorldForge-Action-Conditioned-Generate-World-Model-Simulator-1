@@ -15,9 +15,11 @@ export default function App() {
   const [msg, setMsg] = useState('Type a command, or click an animal or person.')
   const [text, setText] = useState('')
   const [open, setOpen] = useState(true)
+  const [look, setLook] = useState(false)
   const [picked, pick] = useState(null)
   const [log, setLog] = useState([])
   const send = async action => {
+    setLook(false)
     setText(''); setMsg('Predicting…')
     let r
     try { const res = await fetch('/api/act', { method: 'POST', body: JSON.stringify({ state, action }) }); if (!res.ok) throw 0; r = await res.json() }
@@ -26,9 +28,10 @@ export default function App() {
   }
   return <>
     <Canvas shadows dpr={[1, 1.5]} camera={{ position: [2, 34, 62], fov: 55 }}>
-      <Suspense fallback={null}><World state={state} onPick={pick} /></Suspense>
+      <Suspense fallback={null}><World state={state} onPick={pick} look={look} /></Suspense>
     </Canvas>
     <Loading />
+    <button className="look" onClick={() => setLook(!look)}>{look ? 'Stop mouse look' : 'Mouse look 360°'}</button>
     <button className="full" onClick={() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()}>Full screen</button>
     {picked && <aside><h2>{picked}</h2><p>{SPECIES[picked].info}</p><button onClick={() => pick(null)}>Close</button></aside>}
     <div className="panel">
