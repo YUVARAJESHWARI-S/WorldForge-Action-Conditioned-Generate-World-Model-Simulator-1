@@ -9,7 +9,6 @@ An interactive 3D world simulator in the browser: an open-cast mine, a forest va
 Needs [Node.js](https://nodejs.org) 20.19+ (or 22.12+) and a browser with WebGL2 and hardware acceleration.
 
 ```bash
-cd simulator
 npm install
 npm run dev        # opens http://localhost:5173, API on :8787
 ```

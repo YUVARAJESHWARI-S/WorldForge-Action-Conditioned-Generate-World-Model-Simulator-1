@@ -6,9 +6,9 @@ An interactive 3D world simulator that runs in the browser. Explore four open wo
 
 | Industrial | Wilderness |
 |---|---|
-| ![Industrial world](simulator/public/assets/worlds/industrial.webp) | ![Wilderness world](simulator/public/assets/worlds/nature.webp) |
+| ![Industrial world](public/assets/worlds/industrial.webp) | ![Wilderness world](public/assets/worlds/nature.webp) |
 | **City** | **Desert** |
-| ![City world](simulator/public/assets/worlds/city.webp) | ![Desert world](simulator/public/assets/worlds/desert.webp) |
+| ![City world](public/assets/worlds/city.webp) | ![Desert world](public/assets/worlds/desert.webp) |
 
 > **Note:** the images above are real-time 3D renders, not AI-generated video. The AI world model is designed and tested as code, but it has not been trained yet.
 
@@ -160,7 +160,7 @@ flowchart TD
 
 ```bash
 git clone https://github.com/YUVARAJESHWARI-S/WorldForge-Action-Conditioned-Generate-World-Model-Simulator.git
-cd WorldForge-Action-Conditioned-Generate-World-Model-Simulator/simulator
+cd WorldForge-Action-Conditioned-Generate-World-Model-Simulator
 npm install
 npm run dev
 ```
@@ -192,7 +192,7 @@ Open http://localhost:8787.
 
 ## Testing
 
-| Test | Covers | Command (inside `simulator/`) |
+| Test | Covers | Command |
 |---|---|---|
 | Unit and API | Noise, terrain, physics, signals, API | `npm test` |
 | Browser playtest | Movement, driving, interaction, menus | `python tools/playtest.py` |
@@ -203,7 +203,7 @@ The browser playtest needs Playwright, Chrome and the production build running. 
 ## Project structure
 
 ```
-simulator/
+WorldForge/
 ├── src/
 │   ├── components/     Menu, HUD, pause panel
 │   ├── environments/   Four worlds and world builder
@@ -241,7 +241,7 @@ simulator/
 
 - **Textures and HDRIs:** [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), CC0
 - **Trees:** [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT
-- **Full list:** [simulator/ASSETS.md](simulator/ASSETS.md)
+- **Full list:** [ASSETS.md](ASSETS.md)
 
 ## Author
 
